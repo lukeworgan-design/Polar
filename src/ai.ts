@@ -2071,8 +2071,9 @@ export async function generateDailySummary(): Promise<string> {
 
   // Yesterday's jobs recap — a gentle nudge to backfill any that were done but
   // not ticked before they scroll off. Counts computed here so the AI can't drift.
+  // Suppressed while pocket-money announcements are turned off.
   let jobsCheckin = '';
-  try {
+  if ((process.env['POCKET_MONEY_ANNOUNCEMENTS'] || 'off').toLowerCase() === 'on') try {
     const pm = await import('./pocketmoney');
     if (await pm.isConfigured()) {
       const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
