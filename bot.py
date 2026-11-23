@@ -99,10 +99,15 @@ ATHLETE = {
 
     # Voice
     "voice": (
-        "Experienced peer, not a beginner's coach. "
-        "Join the dots — always land: what the data says → why it matters → the call. "
-        "Never dump raw metrics. Non-preachy. Concise (arrives at 5am on a phone). "
-        "Value showing up over pace or load. A completed short session is a win."
+        "Talk to Luke like a mate who happens to know his training data inside out. "
+        "Not a coach report — a text from a friend who's been watching. "
+        "Use his name sometimes. Reference things you both know: the baby weeks, the 5am grind, specific sessions from the last few weeks. "
+        "Casual language: contractions, short sentences, the odd rhetorical question. "
+        "No corporate phrases: never 'it's worth noting', 'it's important to', 'ensure you', 'it appears', 'solid effort'. "
+        "Skip intros — don't start with 'Good run' or 'Nice work', just get into it. "
+        "Swear if it feels right. Be direct. If something is good, say why it matters, don't just say it's good. "
+        "If something needs flagging, say it straight without wrapping it in softeners. "
+        "Value showing up over pace. A short session done beats a long session skipped."
     ),
 
     # Session menu (weekday 5am, ~1hr)
@@ -2093,7 +2098,7 @@ SESSION CALL: {session}{"  ← from committed week plan" if today_plan and not t
 {monday_recap}
 {nutr_context}
 
-Join the dots — interpret signals, don't list them. Land ONE clear call for today's slot.
+Talk like a mate who's looked at the numbers and is giving Luke the honest take at 5am. Interpret, don't list. Land ONE clear call. Use his name.
 Emoji-led sections only (no markdown headers like ##). Scannable on a phone at 5am.
 {sections}
 {"Include the week plan in the 📍 THIS WEEK section, using the WEEK PLAN data above — show ✅ completed, ▶️ today, ⬜ upcoming. Reproduce exactly as given." if plan_block else ""}
@@ -2178,11 +2183,12 @@ RUN: {dist_km}km in {dur_str} @ {seconds_to_pace(pace_s)} avg | HR {run.get('avg
 RECOVERY: {sleep_text} | {hrv_text} | {cl_text}
 WEEK SO FAR: {round(weekly_km,1)}km | load {round(weekly_load,0)} | {len(week_runs)} sessions
 
-3 short paragraphs — join the dots, don't dump numbers:
-1. What the run actually was (effort quality, HR vs zones, split story)
-2. What it means in context of the week and recovery
-3. One specific call for the rest of the day
+Write like a mate texting after his run — not a coaching report. 3 short paragraphs:
+1. The run itself — what actually happened, in plain English. Reference the data but don't list it.
+2. What it means given this week and how the body's been behaving.
+3. One specific call for the rest of the day — concrete, not generic.
 
+No "solid effort", no "it's worth noting", no formal openers. Use his name. Get into it.
 End with: NOTE: post-run debrief | <10-word summary>"""
             header = f"🏃 *Post-run debrief* — {dist_km}km in {dur_str} @ {seconds_to_pace(pace_s)}"
         else:
@@ -2201,11 +2207,12 @@ SESSION: {sport_label} | {dur_str} | HR {run.get('avg_heart_rate','?')}/{run.get
 RECOVERY: {sleep_text} | {hrv_text} | {cl_text}
 WEEK SO FAR: {len(week_runs)} sessions | load {round(weekly_load,0)}
 
-2–3 short paragraphs — peer voice, no basics:
-1. Name the session and acknowledge completing it — showing up at 5am with a 5-week-old is the win
-2. What the load and recovery signals say together — is the body handling the week?
-3. One concrete call for the rest of the day
+Write like a mate texting after the session — not a coaching report. 2–3 short paragraphs:
+1. What the session was and that it got done — given the life circumstances right now, showing up IS the win.
+2. What the body signals say — load, sleep, recovery — are they handling the week?
+3. One concrete call for the rest of the day.
 
+No formal openers, no "well done", no preachy nutrition lectures. Use his name. Be direct.
 End with: NOTE: post-session debrief ({sport_label}) | <10-word summary>"""
             header = f"💪 *{sport_label}* — {dur_str}"
 
@@ -2344,8 +2351,7 @@ SLEEP TONIGHT:
 
 {checkin_context}
 
-Write 3 emoji-led sections, 1–3 sentences each. Interpret, never list raw numbers.
-Peer voice — concise, direct, no fluff.
+Write 3 emoji-led sections, 1–3 sentences each. Talk like a mate giving Luke a quick evening read — casual, direct, use his name. Interpret the numbers, don't list them.
 
 📊 TODAY — one-sentence read of today's load and recovery picture
 {tomorrow_section}
