@@ -1123,10 +1123,12 @@ def format_new_run_notification(ex: dict, exercise_id: str, splits_count: int) -
         max_hr   = hr.get("maximum") or hr.get("max") or ex.get("max_heart_rate", "?")
         load     = ex.get("training_load") or ex.get("training_load_pro", {}).get("cardio-load", "?")
 
-        # Check if today's plan names this session
+        # Check if today's plan names this session — only use label if plan not yet completed
+        # by a different exercise (prevents ice bath / short recovery from inheriting KB label)
         today_str  = (ex.get("start_time") or ex.get("date") or "")[:10]
         plan_entry = _get_today_plan_entry(today_str) if today_str else None
-        plan_label = plan_entry["session_label"] if plan_entry else None
+        plan_already_done = plan_entry and plan_entry.get("completed") and plan_entry.get("completed_exercise_id") != exercise_id
+        plan_label = plan_entry["session_label"] if (plan_entry and not plan_already_done) else None
 
         if is_run:
             dist_km = (ex.get("distance") or ex.get("distance_meters") or 0) / 1000
@@ -2111,7 +2113,8 @@ Newborn context: broken sleep is normal, missed sessions are fine."""
             system=build_system_prompt(),
             messages=[{"role": "user", "content": prompt}]
         )
-        reply     = extract_and_save_note(response.content[0].text, "morning briefing")
+        raw       = re.sub(r"\nPLAN_?UPDATE:.*", "", response.content[0].text, flags=re.DOTALL)
+        reply     = extract_and_save_note(raw, "morning briefing")
         day_label = now_dt.strftime("%A %-d %b")
         header    = f"🌅 *{day_label}*\n\n{readiness_emoji(readiness['score'])} *Readiness {readiness['score']}/10* — _{readiness['label']}_\n\n"
         full_msg  = header + reply
@@ -2221,7 +2224,8 @@ End with: NOTE: post-session debrief ({sport_label}) | <10-word summary>"""
             system=build_system_prompt(),
             messages=[{"role": "user", "content": prompt}]
         )
-        reply = extract_and_save_note(response.content[0].text, "post-session debrief")
+        raw   = re.sub(r"\nPLAN_?UPDATE:.*", "", response.content[0].text, flags=re.DOTALL)
+        reply = extract_and_save_note(raw, "post-session debrief")
         full_msg = f"{header}\n\n{reply}"
         send_md(YOUR_TELEGRAM_ID, full_msg)
         # Store in history so follow-up replies know the debrief was already given
@@ -2454,6 +2458,7 @@ End with: NOTE: weekly review | <10-word summary>"""
 
         # Strip the PLAN block from the message sent to Telegram
         display_reply = re.sub(r"\nPLAN:\s*\n.*?\nEND_PLAN", "", full_reply, flags=re.DOTALL).strip()
+        display_reply = re.sub(r"\nPLAN_?UPDATE:.*", "", display_reply, flags=re.DOTALL).strip()
         reply = extract_and_save_note(display_reply, "weekly review")
         send_md(YOUR_TELEGRAM_ID, f"📆 *Weekly Review — w/e {now.strftime('%-d %b')}*\n\n{reply}")
     except Exception as e:
