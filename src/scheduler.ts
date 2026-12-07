@@ -9,15 +9,11 @@ import {
 } from './calendar';
 import {
   generateDailySummary,
-  generateWeeklySummary,
   generateEventReminder,
   generateBirthdayReminder,
-  generateWeekendCheckin,
-  generateFridayCheckin,
   generateHolidayActivities,
   generateWeekendEvents,
   generatePregnancyUpdate,
-  generateBabyChecklistReminder,
   getDueImmunisationReminder,
   refreshLocalEventsTicker,
 } from './ai';
@@ -48,16 +44,6 @@ export function initScheduler(sendFn: SendMessageFn): void {
     }
   }, { timezone: config.timezone });
 
-  // Weekly summary — Sunday at 7pm
-  cron.schedule('0 19 * * 0', async () => {
-    try {
-      const summary = await generateWeeklySummary();
-      await sendToGroup(summary);
-    } catch (err) {
-      console.error('Error sending weekly summary:', err);
-    }
-  }, { timezone: config.timezone });
-
   // Event reminders — check every 15 minutes
   cron.schedule('*/15 * * * *', async () => {
     try {
@@ -76,34 +62,8 @@ export function initScheduler(sendFn: SendMessageFn): void {
     }
   }, { timezone: config.timezone });
 
-  // Friday 3pm check-in — school's out, what's on locally this afternoon/weekend
-  cron.schedule('0 15 * * 5', async () => {
-    try {
-      const message = await generateFridayCheckin();
-      await sendToGroup(message);
-    } catch (err) {
-      console.error('Error sending Friday check-in:', err);
-    }
-  }, { timezone: config.timezone });
-
-  // Weekend check-ins — Saturday 9am and Sunday 4pm
-  cron.schedule('0 9 * * 6', async () => {
-    try {
-      const message = await generateWeekendCheckin('saturday');
-      await sendToGroup(message);
-    } catch (err) {
-      console.error('Error sending Saturday check-in:', err);
-    }
-  }, { timezone: config.timezone });
-
-  cron.schedule('0 16 * * 0', async () => {
-    try {
-      const message = await generateWeekendCheckin('sunday');
-      await sendToGroup(message);
-    } catch (err) {
-      console.error('Error sending Sunday check-in:', err);
-    }
-  }, { timezone: config.timezone });
+  // Friday/Saturday/Sunday local check-ins removed (too noisy) — the Wednesday
+  // round-up below is the single weekend heads-up now.
 
   // Birthday reminders — check daily at 9am
   cron.schedule('0 9 * * *', async () => {
@@ -201,15 +161,7 @@ export function initScheduler(sendFn: SendMessageFn): void {
     }
   }, { timezone: config.timezone });
 
-  // Baby checklist reminder — every other day at 10am
-  cron.schedule('0 10 */2 * *', async () => {
-    try {
-      const message = await generateBabyChecklistReminder();
-      if (message) await sendToGroup(message);
-    } catch (err) {
-      console.error('Error sending baby checklist reminder:', err);
-    }
-  }, { timezone: config.timezone });
+  // Baby checklist reminder removed (too frequent now Evie's older).
 
   // Immunisation reminder — check daily at 9am, nudge ~a week before each jab
   cron.schedule('0 9 * * *', async () => {
@@ -267,9 +219,8 @@ async function checkEventReminders(): Promise<void> {
 
     // Reminder windows: 1 week (168h), 1 day (24h), 2 hours
     const reminderWindows = [
-      { hours: 168, label: '1-week', tolerance: 0.5 },
+      // Trimmed to a single 1-day-before ping (was 1-week + 1-day + 2-hour).
       { hours: 24, label: '1-day', tolerance: 0.25 },
-      { hours: 2, label: '2-hour', tolerance: 0.2 },
     ];
 
     for (const window of reminderWindows) {
