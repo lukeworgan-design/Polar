@@ -112,7 +112,7 @@ export const config = {
   },
   anthropic: {
     apiKey: requireEnv('ANTHROPIC_API_KEY'),
-    model: 'claude-sonnet-4-5',
+    model: 'claude-sonnet-5-5', // was claude-sonnet-4-5 (retired 30 Nov 2026)
   },
   supabase: {
     url: requireEnv('Supabase_url'),
