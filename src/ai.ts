@@ -210,13 +210,30 @@ async function createMessage(
   params: Anthropic.MessageCreateParamsNonStreaming,
   retries = 3,
 ): Promise<Anthropic.Message> {
+  // Sonnet 5.5 turns "thinking" ON by default. That eats into max_tokens
+  // (truncating short messages) and adds token cost — and Rose's tasks are
+  // mechanical (summaries, classification, extraction), so they don't need it.
+  // 'between_tools' is how Sonnet 5.5 disables thinking ('disabled' returns 400).
+  // Cast because the pinned SDK (0.39) predates the field. Self-healing: if the
+  // API ever rejects it (400), drop it and retry with thinking on — the raised
+  // max_tokens caps then prevent truncation, so Rose can't break either way.
+  const thinkingOff = { ...params, thinking: { type: 'between_tools' } } as unknown as Anthropic.MessageCreateParamsNonStreaming;
+  let body: Anthropic.MessageCreateParamsNonStreaming = thinkingOff;
+  let thinkingOffActive = true;
   let lastErr: unknown;
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
-      return await anthropic.messages.create(params);
+      return await anthropic.messages.create(body);
     } catch (err) {
       lastErr = err;
       const status = (err as { status?: number }).status;
+      // If turning thinking off was rejected, drop the field and retry with it on.
+      if (thinkingOffActive && status === 400) {
+        thinkingOffActive = false;
+        body = params;
+        console.warn('createMessage: thinking-off rejected (400); retrying with thinking on.');
+        continue;
+      }
       if (status && status < 500 && status !== 429) throw err; // non-retryable
       if (attempt < retries - 1) {
         await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt)));
@@ -2127,7 +2144,7 @@ ${calendarWarning}`;
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 512,
+    max_tokens: 1536,
     system: await buildSystemPrompt(),
     messages: [{ role: 'user', content: prompt }],
   });
@@ -2168,7 +2185,7 @@ If anyone who normally does a run has travel or a commitment that clashes, flag 
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 600,
+    max_tokens: 1536,
     system: await buildSystemPrompt(),
     messages: [{ role: 'user', content: prompt }],
   });
@@ -2223,7 +2240,7 @@ Write it conversationally — not just "Reminder: X". Reference school run conte
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 256,
+    max_tokens: 1024,
     system: await buildSystemPrompt(),
     messages: [{ role: 'user', content: prompt }],
   });
@@ -2282,7 +2299,7 @@ RULES:
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 400,
+    max_tokens: 1536,
     system: await buildSystemPrompt(),
     messages: [{ role: 'user', content: prompt }],
   });
@@ -2356,7 +2373,7 @@ RULES FOR THIS MESSAGE:
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 450,
+    max_tokens: 1536,
     system: await buildSystemPrompt(),
     messages: [{ role: 'user', content: prompt }],
   });
@@ -2380,7 +2397,7 @@ Output ONLY the message itself — one or two friendly sentences, an emoji or tw
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 200,
+    max_tokens: 1024,
     system: await buildSystemPrompt(),
     messages: [{ role: 'user', content: prompt }],
   });
@@ -2434,7 +2451,7 @@ Write a friendly, practical message suggesting 3–5 specific activities or plac
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 600,
+    max_tokens: 1536,
     system: await buildSystemPrompt(),
     messages: [{ role: 'user', content: prompt }],
   });
@@ -2476,7 +2493,7 @@ Write a short, warm weekend round-up — group by day if it helps, mention times
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 500,
+    max_tokens: 1536,
     system: await buildSystemPrompt(),
     messages: [{ role: 'user', content: prompt }],
   });
@@ -2510,7 +2527,7 @@ Write a short, warm nudge for Luke and Toni's family Telegram chat. Highlight 2�
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 300,
+    max_tokens: 1024,
     system: await buildSystemPrompt(),
     messages: [{ role: 'user', content: prompt }],
   });
@@ -2547,7 +2564,7 @@ Include:
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 400,
+    max_tokens: 1536,
     system: await buildSystemPrompt(),
     messages: [{ role: 'user', content: prompt }],
   });
@@ -2617,7 +2634,7 @@ DATE REFERENCE: ${dateReference}`;
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 200,
+    max_tokens: 1024,
     system: 'You output only a single JSON object describing a calendar event. No prose.',
     messages: [{ role: 'user', content: prompt }],
   });
@@ -2665,7 +2682,7 @@ export async function describeDoorbellImage(jpeg: Buffer): Promise<string> {
     const b64 = jpeg.toString('base64');
     const resp = await createMessage({
       model: config.anthropic.model,
-      max_tokens: 60,
+      max_tokens: 512,
       messages: [{
         role: 'user',
         content: [
@@ -2811,7 +2828,7 @@ ${pageContext ? `EVENT PAGE CONTENT:\n${pageContext}` : ''}`;
 
     const response = await createMessage({
       model: config.anthropic.model,
-      max_tokens: 700,
+      max_tokens: 1536,
       system: 'You extract real, specifically-dated local events from web sources for a family listings ticker. You never invent events or dates, and you exclude permanent attractions. Output only the event lines.',
       messages: [{ role: 'user', content: prompt }],
     });
@@ -2852,7 +2869,7 @@ export async function shouldRoseRespond(
 
   const response = await createMessage({
     model: config.anthropic.model,
-    max_tokens: 10,
+    max_tokens: 256,
     messages: [
       {
         role: 'user',
