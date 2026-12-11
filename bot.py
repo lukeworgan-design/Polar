@@ -888,10 +888,10 @@ def _lap_to_phase(data: dict, i: int, n: int) -> dict:
         phase_type = _FIT_INTENSITY[intensity]
     elif i == 0 and (dur_s or 0) > 400:
         phase_type = "Warmup"
+    elif (dur_s or 0) <= 220 or (dist_m or 0) <= 450:
+        phase_type = "Rest"  # check duration before assuming last-lap = Cooldown
     elif i == n - 1:
         phase_type = "Cooldown"
-    elif (dur_s or 0) <= 220 or (dist_m or 0) <= 450:
-        phase_type = "Rest"
     else:
         phase_type = "Work"
     return {
