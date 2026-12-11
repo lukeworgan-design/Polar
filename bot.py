@@ -2906,7 +2906,12 @@ def handle_message(message):
                     bot.reply_to(message, "fitparse not available.")
                     return
                 fitfile = fitparse.FitFile(io.BytesIO(r.content))
-                lap_lines = [f"Ex {ex_id} {ex_row['date'][:10]} | name={api_name!r} | api_laps={has_laps_api}"]
+                # Show all message types present in this FIT
+                all_msg_types = {m.name for m in fitfile.get_messages()}
+                api_keys = sorted(raw.keys()) if raw else []
+                lap_lines = [f"Ex {ex_id} {ex_row['date'][:10]} | name={api_name!r} | api_laps={has_laps_api}",
+                             f"  FIT msgs: {sorted(all_msg_types)}",
+                             f"  API keys: {api_keys}"]
                 lap_num = 0
                 for record in fitfile.get_messages("lap"):
                     data = {}
@@ -2922,6 +2927,22 @@ def handle_message(message):
                     lap_lines.append(f"  L{lap_num+1}: int={intensity!r} trig={trigger!r} {dur}s/{dist}m | {extras}")
                     lap_num += 1
                     if lap_num >= 12: break
+                # Check for workout_step messages (structured workout definitions)
+                ws_num = 0
+                for record in fitfile.get_messages("workout_step"):
+                    data = {d.name: d.value for d in record if d.value is not None}
+                    lap_lines.append(f"  WS{ws_num+1}: {data}")
+                    ws_num += 1
+                    if ws_num >= 10: break
+                if ws_num == 0:
+                    lap_lines.append("  WS: none")
+                # Check segment_lap messages
+                sl_num = 0
+                for record in fitfile.get_messages("segment_lap"):
+                    data = {d.name: d.value for d in record if d.value is not None}
+                    lap_lines.append(f"  SL{sl_num+1}: {data}")
+                    sl_num += 1
+                    if sl_num >= 5: break
                 send_md(chat_id, "\n".join(lap_lines))
             bot.reply_to(message, "Done.")
         except Exception as e:
