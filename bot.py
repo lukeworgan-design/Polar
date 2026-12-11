@@ -917,6 +917,14 @@ def parse_fit_phases(fit_bytes: bytes, exercise_id: str, session_date: str) -> l
             n = len(raw_laps)
             return [_lap_to_phase(l, i, n) for i, l in enumerate(raw_laps)]
 
+        # Polar Favourites interval laps use a non-auto trigger (manual/fitness_equipment/etc.)
+        # Auto-km laps use 'distance' or 'time'; strip those out first
+        AUTO_TRIGGERS = {'distance', 'time', 'session_end', None}
+        phase_laps = [l for l in raw_laps if l.get("lap_trigger") not in AUTO_TRIGGERS]
+        if len(phase_laps) >= 2:
+            n = len(phase_laps)
+            return [_lap_to_phase(l, i, n) for i, l in enumerate(phase_laps)]
+
         # Distance-variance detection: auto-laps are all ~1000m; phases are mixed
         dists = [l.get("total_distance") or 0 for l in raw_laps[:-1]]  # ignore partial last lap
         if not dists: return []
@@ -1133,17 +1141,35 @@ def format_new_run_notification(ex: dict, exercise_id: str, splits_count: int) -
         if is_run:
             dist_km = (ex.get("distance") or ex.get("distance_meters") or 0) / 1000
             pace_s  = dur_s / dist_km if dist_km else 0
+            ascent  = sf(ex.get("ascent") or 0) or 0
+            descent = sf(ex.get("descent") or 0) or 0
             title   = plan_label or f"New {sport_display(sport)}"
+            elev_str = f"  ⬆️ {ascent:.0f}m ⬇️ {descent:.0f}m" if ascent and ascent > 5 else ""
             lines   = [
                 f"{sport_emoji(sport)} *{title} Synced!*\n",
                 f"📅 {fmt_date(today_str)}  •  {dist_km:.2f}km  •  {int(dur_s//60)}min",
                 f"💨 {seconds_to_pace(pace_s)}  ❤️ {avg_hr}/{max_hr}bpm",
-                f"🔥 Load {load}",
-                f"📊 {splits_count} km splits saved",
+                f"🔥 Load {load}{elev_str}",
             ]
-            if splits_count > 0:
+            # Try phases from DB; fall back to km splits
+            phases_json = None
+            try:
+                ph = supabase.table("polar_exercises").select("phases_json").eq("polar_exercise_id", exercise_id).limit(1).execute().data
+                if ph: phases_json = ph[0].get("phases_json")
+            except Exception: pass
+            phases = json.loads(phases_json) if isinstance(phases_json, str) else (phases_json or [])
+            if phases:
+                lines.append(f"\n📊 {len(phases)} phases:")
+                lines.append("`Phase     │  Time  │  Dist  │  HR  │ Pace`")
+                for p in phases:
+                    dur_p  = p.get("duration_s") or 0
+                    dist_p = (p.get("distance_m") or 0) / 1000
+                    pace_p = seconds_to_pace(p.get("avg_pace_s")) if p.get("avg_pace_s") else "N/A"
+                    lines.append(f"`{p['phase_type']:9s} │ {dur_p//60:02d}:{dur_p%60:02d} │ {dist_p:.2f}km │ {str(p.get('avg_hr','?')).rjust(3)} │ {pace_p}`")
+            elif splits_count > 0:
                 split_data = supabase.table("polar_km_splits").select("km_number,pace_display,hr_avg,power_avg,cadence_avg").eq("exercise_id", exercise_id).order("lap_number").limit(5).execute()
                 if split_data.data:
+                    lines.append(f"\n📊 {splits_count} km splits saved")
                     lines.append("\n*First splits:*")
                     lines.append("`KM  │ Pace     │  HR │ Power │ Cad`")
                     for s in split_data.data:
